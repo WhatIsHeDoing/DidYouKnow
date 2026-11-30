@@ -7,6 +7,7 @@
   },
   "main": "javascript.test.js",
   "name": "javascript",
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
     "lint": "biome check --write javascript.test.js",
     "test": "vitest"
