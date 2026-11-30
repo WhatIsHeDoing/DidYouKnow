@@ -7,6 +7,9 @@
             }
         }
     },
+    "files": {
+        "includes": ["**", "!**/*.md"]
+    },
     "formatter": {
         "enabled": true,
         "indentStyle": "space",
