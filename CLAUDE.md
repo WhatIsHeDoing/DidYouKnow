@@ -22,9 +22,9 @@ Use `just` for everything — do not invoke language tools directly.
 ```sh
 just install      # install all dependencies
 just run          # run all tests
-just lint         # lint all languages
+just lint         # lint all languages and the workflows
 just spellcheck   # spellcheck the repo
-just go           # install + run + spellcheck
+just go           # install + run + spellcheck + lint
 
 just javascript   # lint + test one language
 just python
@@ -39,6 +39,7 @@ just cpp-lint
 just perl-lint
 just rust-lint
 just csharp-lint
+just actions-lint     # actionlint, zizmor and pinact on the workflows
 
 just update       # update all dependencies interactively
 just migrate      # run Biome migrations
@@ -69,18 +70,20 @@ Always pin actions to a full commit SHA rather than a mutable tag or branch:
 
 ```yaml
 # Good
-uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
 
 # Bad
 uses: actions/setup-node@v6
 uses: actions/setup-node@main
 ```
 
-To find the commit SHA for a tag:
+pinact pins every action this way, with the tag as a trailing comment:
 
 ```sh
-gh api repos/actions/setup-node/git/ref/tags/v6.2.0 --jq '.object.sha'
+GITHUB_TOKEN=$(gh auth token) pinact run
 ```
+
+`just actions-lint`, part of `just lint`, fails on an unpinned action, any zizmor finding, or an actionlint error. Give every checkout `persist-credentials: false` unless a step pushes, every workflow `permissions: contents: read` with wider scopes only on the job that needs them, and pass expressions into `run:` through `env:` rather than inline.
 
 The CI matrix runs on `ubuntu-24.04` and `macos-15` with `fail-fast: false`.
 
