@@ -4,3 +4,19 @@ allowBuilds:
 
 overrides:
   esbuild: 0.25.10
+
+# Supply-chain guards.
+# minimumReleaseAge: quarantine newly published packages (minutes — 10080 = 7 days)
+#   to dodge attacks that get caught and yanked within hours.
+minimumReleaseAge: 10080
+
+# blockExoticSubdeps: refuse transitive deps from git/tarball URLs — forces
+# everything to resolve via the registry, where supply-chain signatures and
+# advisories actually exist.
+blockExoticSubdeps: true
+
+# trustPolicy: no-downgrade refuses to install a package version whose trust
+# evidence (signatures, provenance) has decreased compared to a previously
+# installed version. Strongest available supply-chain guard short of
+# explicit allowlisting.
+trustPolicy: no-downgrade
