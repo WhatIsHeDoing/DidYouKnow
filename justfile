@@ -42,8 +42,15 @@ js-update:
 # Runs all tests.
 run: csharp cpp javascript perl python rust
 
-# Lints all languages.
-lint: csharp-lint cpp-lint javascript-lint perl-lint python-lint rust-lint
+# Lints all languages and the GitHub Actions workflows.
+lint: actions-lint csharp-lint cpp-lint javascript-lint perl-lint python-lint rust-lint
+
+# Lints the GitHub Actions workflows. Needs actionlint, zizmor and pinact from Homebrew.
+[group("lint")]
+actions-lint:
+    actionlint
+    zizmor --no-progress .github/workflows/
+    pinact run --fix=false --no-api
 
 # Lints C#.
 [group("lint")]
@@ -149,4 +156,4 @@ rust-update:
 # Sets up a Mac to run these tests.
 [macos]
 setup:
-    brew install clang-format cpanminus dotnet-sdk node uv
+    brew install actionlint clang-format cpanminus dotnet-sdk node pinact uv zizmor

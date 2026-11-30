@@ -1,4 +1,13 @@
 # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions#automatically-approving-a-pull-request
+#
+# The tests run Dependabot's code, so their token stays read-only, and only the
+# merge job, which runs no code from the pull request, is granted write access.
+# GitHub honours a permissions key that raises the token on a pull_request event
+# from Dependabot.
+concurrency:
+    cancel-in-progress: true
+    group: ${{ github.workflow }}-${{ github.ref }}
+
 env:
     CI: 1
 
@@ -8,41 +17,37 @@ jobs:
         runs-on: ubuntu-24.04
 
         steps:
-            - id: metadata
-              name: Fetch the Dependabot metadata
-              uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98
-              with:
-                  github-token: "${{ secrets.GITHUB_TOKEN }}"
-
             - name: Checkout
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.head_ref }}
+                  persist-credentials: false
 
             - name: Cache pnpm store
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
                   path: ~/.local/share/pnpm/store
                   restore-keys: ${{ runner.os }}-pnpm-
 
             - name: Install pnpm
-              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
               with:
                   version: latest
 
             # https://docs.astral.sh/uv/guides/integration/github/
             - name: Install uv
-              uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+              uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
               with:
                   enable-cache: true
 
             # https://just.systems/man/en/github-actions.html
             - name: Install Just
-              uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
+              uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+              with:
+                  just-version: 1.59.0
 
             - name: Cache Cargo
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock') }}
                   path: |
@@ -65,17 +70,6 @@ jobs:
             - name: Install dependencies
               run: just install
 
-            - name: Migrate any code artifacts to newer versions
-              run: just migrate
-
-            - name: Commit migrations
-              run: |
-                  git config user.email "github-actions[bot]@users.noreply.github.com"
-                  git config user.name "github-actions[bot]"
-                  git add --all
-                  git diff --staged --quiet || git commit -m "chore: apply automated migrations"
-                  git push
-
             - name: Spellcheck
               run: just spellcheck
 
@@ -97,28 +91,52 @@ jobs:
             - name: Rust tests
               run: just rust
 
+        timeout-minutes: 10
+
+    merge:
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        needs: dependabot
+
+        permissions:
+            contents: write
+            pull-requests: write
+
+        runs-on: ubuntu-24.04
+
+        steps:
+            - id: metadata
+              name: Fetch the Dependabot metadata
+              uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+              with:
+                  github-token: "${{ secrets.GITHUB_TOKEN }}"
+
             - env:
-                  GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-                  PR_URL: ${{github.event.pull_request.html_url}}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  PR_URL: ${{ github.event.pull_request.html_url }}
               name: Approve the Dependabot PR
               run: gh pr review --approve "$PR_URL"
 
             - env:
-                  GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-                  PR_URL: ${{github.event.pull_request.html_url}}
+                  DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+                  DEPENDENCY_TYPE: ${{ steps.metadata.outputs.dependency-type }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  NEW_VERSION: ${{ steps.metadata.outputs.new-version }}
+                  PR_URL: ${{ github.event.pull_request.html_url }}
+                  PREVIOUS_VERSION: ${{ steps.metadata.outputs.previous-version }}
               name: Merge and delete the branch
               run: |
-                  if [[ "${{ steps.metadata.outputs.dependency-type }}" == "direct:development" ]]; then
+                  if [[ "$DEPENDENCY_TYPE" == "direct:development" ]]; then
                       scope="deps-dev"
                   else
                       scope="deps"
                   fi
-                  subject="chore(${scope}): bump ${{ steps.metadata.outputs.dependency-names }} from ${{ steps.metadata.outputs.previous-version }} to ${{ steps.metadata.outputs.new-version }}"
+                  subject="chore(${scope}): bump ${DEPENDENCY_NAMES} from ${PREVIOUS_VERSION} to ${NEW_VERSION}"
                   gh pr merge --squash --delete-branch --subject "$subject" "$PR_URL"
+
+        timeout-minutes: 10
 
 name: Dependabot auto-approve
 on: pull_request
 
 permissions:
-    contents: write
-    pull-requests: write
+    contents: read

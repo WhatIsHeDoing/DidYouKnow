@@ -16,6 +16,7 @@ ignoreWords:
     - nvmrc
     - OPTOUT
     - perlcritic
+    - pinact
     - runtests
     - rustup
     - tlsv
@@ -23,6 +24,7 @@ ignoreWords:
     - venv
     - Wconstant
     - Werror
+    - zizmor
     - ὧὃḁḣ
 language: en-GB,en
 suggestionsTimeout: 100
