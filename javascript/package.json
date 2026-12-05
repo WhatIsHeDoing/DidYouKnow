@@ -1,9 +1,9 @@
 {
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "cspell": "10.5.1",
+    "@biomejs/biome": "2.6.9",
+    "cspell": "10.5.2",
     "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "main": "javascript.test.js",
   "name": "javascript",
